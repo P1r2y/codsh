@@ -1,0 +1,32 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {EventEmitter} = require('node:events');
+const {scheduleStoreCheck} = require('../src/store-update.cjs');
+
+test('窗口获得焦点后才检查商店，切换对话和重复激活复用检查', t => {
+  t.mock.timers.enable({apis: ['setTimeout', 'Date'], now: 0});
+  const app = new EventEmitter();
+  const checks = [];
+  scheduleStoreCheck(app, 'installation', async base => { checks.push(base); });
+  t.mock.timers.tick(15000);
+  assert.deepEqual(checks, []);
+  app.emit('browser-window-focus');
+  app.emit('browser-window-focus');
+  t.mock.timers.tick(14999);
+  assert.deepEqual(checks, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(checks, ['installation']);
+  app.emit('browser-window-focus');
+  t.mock.timers.tick(30000);
+  assert.equal(checks.length, 1);
+  t.mock.timers.tick(6 * 60 * 60 * 1000);
+  app.emit('browser-window-focus');
+  t.mock.timers.tick(15000);
+  assert.equal(checks.length, 2);
+  t.mock.timers.tick(6 * 60 * 60 * 1000);
+  app.emit('browser-window-focus');
+  app.emit('will-quit');
+  t.mock.timers.tick(15000);
+  assert.equal(checks.length, 2);
+});

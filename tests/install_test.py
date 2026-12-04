@@ -1,11 +1,13 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import install
@@ -14,7 +16,8 @@ import install
 class InstallerTests(unittest.TestCase):
     def entries(self, version=None):
         return {
-            'package.json':json.dumps({'version':version or install.VERSION, 'main':install.BRIDGE_MAIN}).encode(),
+            'package.json':json.dumps({'name':'openai-codex-electron', 'version':version or install.VERSION,
+                                       'main':install.BRIDGE_MAIN}).encode(),
             install.BRIDGE_MAIN:b'require("electron");originalMain();',
             install.BRIDGE_PRELOAD:b'require("electron");originalPreload("codex_desktop:message-for-view");',
             'webview/assets/thread.js':('originalReact();'+','.join(install.NATIVE_MARKERS)).encode()
@@ -54,6 +57,35 @@ class InstallerTests(unittest.TestCase):
 
     def test_prebuilt_bundle_matches_sources(self):
         install.verify_bundles()
+
+    def test_future_store_release_must_still_match_the_native_contract(self):
+        with tempfile.TemporaryDirectory(prefix='codsh-future-') as folder:
+            archive = Path(folder)/'app.asar'
+            entries = self.entries('99.1.1')
+            self.archive(archive, entries)
+            self.assertEqual(install.validate_client(archive, allow_newer=True), '99.1.1')
+            entries['webview/assets/thread.js'] = b'newDOM();'
+            self.archive(archive, entries)
+            with self.assertRaisesRegex(install.IncompatibleClient, '原生界面结构'):
+                install.validate_client(archive, allow_newer=True)
+
+    def test_native_only_store_update_builds_a_new_runtime_with_the_same_asar(self):
+        with tempfile.TemporaryDirectory(prefix='codsh-native-') as folder:
+            base = Path(folder)
+            runtimes = []
+            for revision in (1, 2):
+                source = base/f'OpenAI.Codex_1.0.0.{revision}_x64__2p2nqsd0c76g0'/'app'
+                (source/'resources').mkdir(parents=True)
+                (source/'ChatGPT.exe').write_bytes(b'fixture executable')
+                (source/'native.dll').write_bytes(bytes([revision]))
+                original = source/'resources/app.asar'
+                self.archive(original, self.entries())
+                with patch.object(install, 'prepare_portable_executable'):
+                    runtime, reused = install.prepare_runtime(source, base/'dest', install.file_hash(original), install.VERSION)
+                self.assertFalse(reused)
+                self.assertEqual((runtime/'native.dll').read_bytes(), bytes([revision]))
+                runtimes.append(runtime)
+            self.assertNotEqual(*runtimes)
 
     def test_native_markers_in_nested_assets_are_checked(self):
         with tempfile.TemporaryDirectory(prefix='codsh-nested-') as folder:
@@ -126,24 +158,74 @@ class InstallerTests(unittest.TestCase):
                                  (install.ROOT/'src'/name).read_bytes())
 
     @unittest.skipUnless(sys.platform == 'win32', 'Windows launcher')
-    def test_pending_enable_is_one_shot_and_explicit_disable_cancels_it(self):
+    def test_managed_shortcut_goes_direct_and_respects_a_user_retarget(self):
+        with tempfile.TemporaryDirectory(prefix='codsh shortcut ') as folder:
+            base = Path(folder).resolve()
+            runtime = base/'runtimes/current/app'
+            runtime.mkdir(parents=True)
+            (runtime/'ChatGPT.exe').touch()
+            link, backup = base/'Codex.lnk', base/'original.lnk'
+            install.write_json(base/'shortcut-integration.json', {'path':str(link), 'backup':str(backup)})
+            environment = dict(os.environ, CODSH_TEST_DIR=str(base), CODSH_TEST_RUNTIME=str(runtime),
+                               CODSH_TEST_SHORTCUT_SCRIPT=str(install.ROOT/'scripts/Set-RuntimeShortcut.ps1'))
+            script = r'''
+$ErrorActionPreference='Stop'
+$base=$env:CODSH_TEST_DIR
+$runtime=$env:CODSH_TEST_RUNTIME
+$path=Join-Path $base 'Codex.lnk'
+$shell=New-Object -ComObject WScript.Shell
+$link=$shell.CreateShortcut($path)
+$link.TargetPath=(Get-Command powershell.exe).Source
+$link.Arguments='-NoProfile -File "'+(Join-Path $base 'Start-CodexUsageUI.ps1')+'"'
+$link.WindowStyle=7
+$link.IconLocation="$env:SystemRoot\system32\shell32.dll,1"
+$link.Description='Codex'
+$link.Save()
+$backup=Join-Path $base 'original.lnk'
+Copy-Item -LiteralPath $path -Destination $backup
+$originalBytes=[Convert]::ToBase64String([IO.File]::ReadAllBytes($backup))
+& $env:CODSH_TEST_SHORTCUT_SCRIPT $base $runtime
+$link=$shell.CreateShortcut($path)
+if($link.TargetPath -ne (Join-Path $runtime 'ChatGPT.exe') -or $link.Arguments -or
+   $link.WindowStyle -ne 1 -or $link.WorkingDirectory -ne $runtime -or $link.Description -ne 'Codex' -or
+   $link.IconLocation -notlike '*shell32.dll,1'){throw 'Shortcut migration failed'}
+$other=Join-Path $base 'runtimes/next/app'
+New-Item -ItemType Directory -Path $other -Force | Out-Null
+New-Item -ItemType File -Path (Join-Path $other 'ChatGPT.exe') | Out-Null
+$link.Arguments='--user-argument'
+$link.Save()
+& $env:CODSH_TEST_SHORTCUT_SCRIPT $base $other
+$link=$shell.CreateShortcut($path)
+if($link.TargetPath -ne (Join-Path $other 'ChatGPT.exe') -or $link.Arguments -ne '--user-argument'){throw 'Version switch failed'}
+$custom=(Get-Command cmd.exe).Source
+$link.TargetPath=$custom
+$link.Save()
+& $env:CODSH_TEST_SHORTCUT_SCRIPT $base $runtime
+if($shell.CreateShortcut($path).TargetPath -ne $custom){throw 'Custom target overwritten'}
+if([Convert]::ToBase64String([IO.File]::ReadAllBytes($backup)) -cne $originalBytes){throw 'Backup overwritten'}
+'''
+            subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
+                           env=environment, check=True)
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows launcher')
+    def test_script_launch_forwards_arguments_and_explicit_disable_cancels_pending(self):
         with tempfile.TemporaryDirectory(prefix='codsh-launch-') as folder:
             destination = Path(folder)
             install.install_controls(destination)
             settings = destination/'plugins.json'
             settings.write_text(json.dumps({'plugins':{'codex-usage':{'enabled':False}}}), encoding='utf-8')
-            (destination/'installation.json').write_text(json.dumps({'runtime':str(destination/'runtime'/'app')}), encoding='utf-8')
+            runtime = destination/'runtime with spaces/app'
+            runtime.mkdir(parents=True)
+            shutil.copy2(Path(os.environ['SystemRoot'])/'System32/cmd.exe', runtime/'ChatGPT.exe')
+            install.write_json(destination/'installation.json', {'runtime':str(runtime)})
             pending = destination/'enable-on-next-start.flag'
             pending.write_text('', encoding='utf-8')
             environment = dict(os.environ, CODSH_TEST_DIR=str(destination))
-            script = r'''function Get-CimInstance { param($Filter) @() }
-function Start-Process { param($FilePath,$WorkingDirectory,$WindowStyle) }
-& (Join-Path $env:CODSH_TEST_DIR 'Start-CodexUsageUI.ps1')'''
-            subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
-                           env=environment, check=True, capture_output=True)
-            self.assertTrue(json.loads(settings.read_text(encoding='utf-8'))['plugins']['codex-usage']['enabled'])
-            self.assertFalse(pending.exists())
-            pending.write_text('', encoding='utf-8')
+            script = r"& (Join-Path $env:CODSH_TEST_DIR 'Start-CodexUsageUI.ps1') /d /c 'echo %CD%'"
+            launched = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
+                                      env=environment, check=True, capture_output=True)
+            self.assertEqual(Path(os.fsdecode(launched.stdout.strip())).resolve(), runtime.resolve())
+            self.assertTrue(pending.exists())  # consumed by the plugin's loader on a real launch
             subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
                             str(destination/'Disable-UsagePlugin.ps1')], check=True, capture_output=True)
             self.assertFalse(json.loads(settings.read_text(encoding='utf-8'))['plugins']['codex-usage']['enabled'])

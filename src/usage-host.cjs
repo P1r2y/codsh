@@ -23,6 +23,7 @@ function register({isEnabled=()=>true}={}) {
     if(file)win.setIcon(file);
   };
   if(process.platform==='win32'){
+    require('./store-update.cjs').scheduleStoreCheck(app,path.resolve(__dirname,'..','..','..'));
     app.on('browser-window-created',(_event,win)=>{
       applyWindowIcon(win);win.once('ready-to-show',()=>applyWindowIcon(win));
     });
