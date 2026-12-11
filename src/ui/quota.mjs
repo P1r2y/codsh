@@ -6,7 +6,7 @@ const remainingRadius = 14, timeRadius = 10;
 
 export function createQuotaWidget(onOpen) {
   let snapshot = null, ring = null, ringButton = null, panel = null;
-  let closeTimer = null, footerLabel = null;
+  let closeTimer = null, footerLabel = null, svg = null;
 
   function svgCircle(radius, className) {
     const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
@@ -14,11 +14,11 @@ export function createQuotaWidget(onOpen) {
   }
 
   function makeRing() {
-    ring = element('div','cu-ring');ringButton = element('button');ringButton.type='button';
+    ring = element('span','cu-ring');ringButton = element('button');ringButton.type='button';
     ringButton.setAttribute('aria-label','Codex 剩余额度与重置时间');
     ringButton.setAttribute('aria-haspopup','dialog');ringButton.setAttribute('aria-expanded','false');
     ringButton.setAttribute('aria-controls','cu-quota-popover');
-    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 32 32');
+    svg = document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 32 32');
     svg.append(svgCircle(remainingRadius,'cu-track'),svgCircle(remainingRadius,'cu-remaining'),
       svgCircle(timeRadius,'cu-track'),svgCircle(timeRadius,'cu-time'));
     const symbol = document.createElementNS('http://www.w3.org/2000/svg','g');
@@ -85,6 +85,15 @@ export function createQuotaWidget(onOpen) {
     if (!mount) { ring?.remove(); hideQuota(true); return; }
     if (!ring) makeRing();
     if (!panel.isConnected) document.body.append(panel);
+    // Decorate the native trigger when available. Only the fallback owns a button and dialog.
+    if (mount.integrated && ringButton.parentNode === ring) {
+      hideQuota(true);
+      ring.replaceChildren(svg, footerLabel);
+    } else if (!mount.integrated && ringButton.parentNode !== ring) {
+      ringButton.append(svg, footerLabel);
+      ring.replaceChildren(ringButton);
+    }
+    ring.classList.toggle('cu-ring-integrated', Boolean(mount.integrated));
     if (ring.parentNode !== mount.parent || ring.nextSibling !== mount.before) mount.parent.insertBefore(ring, mount.before);
     const w=selectedWindow(), expired=w?.resetsAt != null && w.resetsAt<=Date.now(), remain=expired?null:w?.remainingPercent;
     ring.classList.toggle('cu-ring-footer', Boolean(mount.footer));

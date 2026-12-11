@@ -152,6 +152,8 @@ export class CodexDOM {
     const footer = this.rails.find(node => node.matches('.pe-row-x') && visible(node.parentElement) &&
       (!node.closest('[data-app-shell-sidebar-open="false"]') || node.closest('[data-slate-sidebar-peeking="true"]')));
     if (footer) {
+      const native = footer.querySelector('button:has([data-transition-phase]),button:has([data-source]),button[aria-haspopup="menu"]:is([aria-label="用量"],[aria-label="Usage" i])');
+      if (native) return {parent:native, before:null, footer:true, integrated:true};
       const before = Array.from(footer.children).find(node => !node.matches(OWN)) ?? null;
       return {parent:footer, before, footer:true};
     }

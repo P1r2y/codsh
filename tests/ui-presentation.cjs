@@ -189,20 +189,24 @@ async function nativeQuotaPresentation(win) {
     const slot=document.querySelector('#app-shell-sidebar .pe-row-x'), native=slot.querySelector('[aria-label=Usage]');
     const ring=slot.querySelector('.cu-ring-footer');
     if(!ring)return false;
-    native.click();ring.querySelector('button').click();
-    const panel=document.querySelector('.cu-quota-panel');
+    native.click();
     const outer=ring.querySelector('.cu-remaining'), inner=ring.querySelector('.cu-time');
-    const ok=ring.nextElementSibling===native && native.getClientRects().length>0 &&
+    const ok=ring.parentElement===native && slot.querySelectorAll('button').length===1 &&
+      native.querySelector('[data-transition-phase]').getClientRects().length===0 &&
       native.closest('aside').dataset.clicked==='yes' && outer.getBoundingClientRect().width>inner.getBoundingClientRect().width &&
-      inner.getBoundingClientRect().width>0 && ring.getBoundingClientRect().right<=native.getBoundingClientRect().left+1 &&
-      ring.textContent.includes('%') && panel.getBoundingClientRect().bottom <= ring.getBoundingClientRect().top;
-    ring.querySelector('button').click();native.remove();return ok;
+      inner.getBoundingClientRect().width>0 && ring.textContent.includes('%');
+    native.remove();return ok;
   })()`);
   await delay(300);
   const standalone=await win.webContents.executeJavaScript(`(() => {
-    const icon=document.querySelector('#app-shell-sidebar .cu-ring-footer svg');
+    const slot=document.querySelector('#app-shell-sidebar .pe-row-x'),button=slot.querySelector('.cu-ring-footer button');
+    button?.click();
+    const panel=document.querySelector('.cu-quota-panel');
+    const ok=slot.querySelectorAll('button').length===1 && button?.querySelector('svg').getClientRects().length>0 &&
+      panel.dataset.state==='open' && panel.getBoundingClientRect().bottom<=button.getBoundingClientRect().top;
+    button?.click();
     document.querySelector('#app-shell-sidebar').setAttribute('data-app-shell-sidebar-open','false');
-    return !!icon && getComputedStyle(icon).display!=='none';
+    return ok;
   })()`);
   await delay(300);
   const compact=await win.webContents.executeJavaScript(`(() => {

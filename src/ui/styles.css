@@ -22,6 +22,9 @@
 .cu-ring-footer button{display:inline-flex;align-items:center;gap:4px;padding-inline:6px;border-radius:var(--radius-md,6px);font:inherit;font-size:var(--text-sm,12px);font-variant-numeric:tabular-nums}
 .cu-ring-footer .cu-quota-label{display:inline;white-space:nowrap}
 .cu-ring-footer svg{width:26px;height:26px}
+.cu-ring-integrated{flex-direction:row;gap:4px;font-size:var(--text-sm,12px);font-variant-numeric:tabular-nums;pointer-events:none}
+button:has(> .cu-ring-integrated){width:auto;min-width:max-content}
+button:has(> .cu-ring-integrated)>:not(.cu-ring-integrated){display:none!important}
 .cu-quota-panel,.cu-panel{position:fixed;z-index:2147483647;box-sizing:border-box;min-width:min(280px,calc(100vw - 24px));max-width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:16px;border-radius:var(--radius-2xl,16px);background:color-mix(in srgb,var(--color-surface-elevated-secondary,#262626) 90%,transparent);color:var(--color-text,var(--app-color-text-foreground,#e3e5e8));box-shadow:0 0 0 var(--dropdown-overlay-ring-width,.5px) var(--color-border-overlay,#ffffff26),var(--shadow-dropdown-overlay,0 8px 32px #0005);backdrop-filter:blur(var(--blur-sm,8px));border:0;font:400 var(--text-base,14px)/20px var(--font-sans,var(--font-sans-default,"Segoe UI",sans-serif));font-variant-numeric:tabular-nums;user-select:text;opacity:0;transform:translateY(4px) scale(.98);transform-origin:bottom center;transition:opacity .16s var(--ease-out,ease-out),transform .16s var(--ease-out,ease-out)}
 .cu-quota-panel{transform:none;transition-property:opacity}
 .cu-quota-panel[data-state=open],.cu-panel[data-state=open]{opacity:1;transform:none}.cu-quota-panel[hidden],.cu-panel[hidden]{display:none}.cu-quota-panel[data-state=closed],.cu-panel[data-state=closed]{pointer-events:none}
