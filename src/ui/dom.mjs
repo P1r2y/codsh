@@ -153,8 +153,7 @@ export class CodexDOM {
       (!node.closest('[data-app-shell-sidebar-open="false"]') || node.closest('[data-slate-sidebar-peeking="true"]')));
     if (footer) {
       const before = Array.from(footer.children).find(node => !node.matches(OWN)) ?? null;
-      const native = footer.querySelector('[data-transition-phase], [data-source]')?.closest('button');
-      return {parent:footer, before, footer:true, native:Boolean(native)};
+      return {parent:footer, before, footer:true};
     }
     const rail = this.rails.find(node => node.hasAttribute('data-app-navigation-rail') && visible(node));
     if (!rail) return null;

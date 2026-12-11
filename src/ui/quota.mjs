@@ -88,7 +88,6 @@ export function createQuotaWidget(onOpen) {
     if (ring.parentNode !== mount.parent || ring.nextSibling !== mount.before) mount.parent.insertBefore(ring, mount.before);
     const w=selectedWindow(), expired=w?.resetsAt != null && w.resetsAt<=Date.now(), remain=expired?null:w?.remainingPercent;
     ring.classList.toggle('cu-ring-footer', Boolean(mount.footer));
-    ring.classList.toggle('cu-with-native', Boolean(mount.native));
     setText(footerLabel, mount.footer ? (remain == null ? '额度' : pct(remain)) : '');
     const left=w?.resetsAt == null?null:w.resetsAt-Date.now();
     const ratio=w && left != null ? Math.min(1,Math.max(0,left/(w.windowMinutes*60000))) : 0;

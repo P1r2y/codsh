@@ -191,8 +191,10 @@ async function nativeQuotaPresentation(win) {
     if(!ring)return false;
     native.click();ring.querySelector('button').click();
     const panel=document.querySelector('.cu-quota-panel');
+    const outer=ring.querySelector('.cu-remaining'), inner=ring.querySelector('.cu-time');
     const ok=ring.nextElementSibling===native && native.getClientRects().length>0 &&
-      native.closest('aside').dataset.clicked==='yes' && ring.querySelector('svg').getClientRects().length===0 &&
+      native.closest('aside').dataset.clicked==='yes' && outer.getBoundingClientRect().width>inner.getBoundingClientRect().width &&
+      inner.getBoundingClientRect().width>0 && ring.getBoundingClientRect().right<=native.getBoundingClientRect().left+1 &&
       ring.textContent.includes('%') && panel.getBoundingClientRect().bottom <= ring.getBoundingClientRect().top;
     ring.querySelector('button').click();native.remove();return ok;
   })()`);
