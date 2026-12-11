@@ -42,7 +42,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $installation "St
 
 检测到新包时，CodSh 会核对启动入口、原生界面标记和资源完整性。适配成功后，下次从托盘完全退出再打开就会使用新版。如果遇到不兼容的版本，原先可用的客户端仍可启动。
 
-安装目录中的 `installation.json` 记录下次启动的客户端版本，`update-status.json` 记录后台适配结果和失败原因。CodSh 1.3.0 已验证的客户端版本包括 `26.1120.50957`。完整列表见[插件清单](plugin/plugin.json)。
+安装目录中的 `installation.json` 记录下次启动的客户端版本，`update-status.json` 记录后台适配结果和失败原因。CodSh 1.3.1 已验证的客户端版本包括 `26.1209.21633`。完整列表见[插件清单](plugin/plugin.json)。
 
 ### 升级 CodSh 插件
 

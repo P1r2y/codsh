@@ -127,9 +127,18 @@ def validate_client(source, *, allow_newer=False):
         if name == BRIDGE_PRELOAD and b'codex_desktop:message-for-view' not in code:
             raise IncompatibleClient('原生额度通知入口不匹配，已停止安装')
     missing = {marker.encode() for marker in NATIVE_MARKERS}
-    try: assets = entry(header, 'webview/assets')
-    except KeyError: raise IncompatibleClient('原生界面资源缺失，已停止安装') from None
-    with source.open('rb') as handle:
+    webview = source.with_name('webview.asar')
+    if webview.is_file():
+        try:
+            assets_header, offset = read_header(webview)
+            assets = entry(assets_header, 'webview/assets')
+        except (KeyError, ValueError, struct.error, TypeError) as err:
+            raise IncompatibleClient('独立原生界面资源结构不匹配，已停止安装') from err
+    else:
+        webview = source
+        try: assets = entry(header, 'webview/assets')
+        except KeyError: raise IncompatibleClient('原生界面资源缺失，已停止安装') from None
+    with webview.open('rb') as handle:
         for record in archive_files(assets):
             handle.seek(offset + int(record['offset']))
             code = handle.read(record['size'])

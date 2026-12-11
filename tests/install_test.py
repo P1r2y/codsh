@@ -95,6 +95,30 @@ class InstallerTests(unittest.TestCase):
             self.archive(archive, entries)
             self.assertEqual(install.validate_client(archive), install.VERSION)
 
+    def test_separate_webview_archive_is_validated_and_preserved(self):
+        with tempfile.TemporaryDirectory(prefix='codsh-webview-') as folder:
+            base = Path(folder)
+            source, output = base/'app.asar', base/'enhanced.asar'
+            entries = self.entries()
+            ui = {'webview/assets/thread.js':entries.pop('webview/assets/thread.js')}
+            self.archive(source, entries)
+            with self.assertRaisesRegex(install.IncompatibleClient, '原生界面资源缺失'):
+                install.validate_client(source)
+            webview = base/'webview.asar'
+            self.archive(webview, ui)
+            before = webview.read_bytes()
+            self.assertEqual(install.validate_client(source), install.VERSION)
+            install.build_archive(source, output)
+            self.assertEqual(webview.read_bytes(), before)
+            # 独立归档存在时必须检查实际界面，旧归档中的标记不能掩盖不兼容。
+            self.archive(source, self.entries())
+            self.archive(webview, {'webview/assets/thread.js':b'changedDOM();'})
+            with self.assertRaisesRegex(install.IncompatibleClient, '原生界面结构不匹配'):
+                install.validate_client(source)
+            webview.write_bytes(b'invalid')
+            with self.assertRaisesRegex(install.IncompatibleClient, '独立原生界面资源结构不匹配'):
+                install.validate_client(source)
+
     def test_each_declared_version_and_native_structure(self):
         with tempfile.TemporaryDirectory(prefix='codsh-compat-') as folder:
             archive = Path(folder)/'app.asar'
