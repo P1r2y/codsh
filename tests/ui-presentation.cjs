@@ -177,7 +177,38 @@ async function nativeQuotaPresentation(win) {
   const hidden=await win.webContents.executeJavaScript(`document.querySelector('.cu-ring')===null`);
   await win.webContents.executeJavaScript(`document.querySelector('[data-app-navigation-rail]').style.display=''`);
   await delay(250);const shown=await state();
+  await win.webContents.executeJavaScript(`(() => {
+    const sidebar=document.createElement('aside');sidebar.id='app-shell-sidebar';
+    sidebar.style.cssText='position:fixed;left:0;bottom:0;width:260px;z-index:10';
+    sidebar.innerHTML='<div class="h-toolbar" style="display:flex;height:40px;align-items:center"><button style="flex:1">Profile</button><div class="pe-row-x" style="display:flex;align-items:center"><button aria-label="Usage"><span data-transition-phase="settled">◇</span></button></div></div>';
+    document.body.append(sidebar);
+    sidebar.querySelector('[aria-label=Usage]').onclick=()=>sidebar.dataset.clicked='yes';
+  })()`);
+  await delay(350);
+  const footer=await win.webContents.executeJavaScript(`(() => {
+    const slot=document.querySelector('#app-shell-sidebar .pe-row-x'), native=slot.querySelector('[aria-label=Usage]');
+    const ring=slot.querySelector('.cu-ring-footer');
+    if(!ring)return false;
+    native.click();ring.querySelector('button').click();
+    const panel=document.querySelector('.cu-quota-panel');
+    const ok=ring.nextElementSibling===native && native.getClientRects().length>0 &&
+      native.closest('aside').dataset.clicked==='yes' && ring.querySelector('svg').getClientRects().length===0 &&
+      ring.textContent.includes('%') && panel.getBoundingClientRect().bottom <= ring.getBoundingClientRect().top;
+    ring.querySelector('button').click();native.remove();return ok;
+  })()`);
+  await delay(300);
+  const standalone=await win.webContents.executeJavaScript(`(() => {
+    const icon=document.querySelector('#app-shell-sidebar .cu-ring-footer svg');
+    document.querySelector('#app-shell-sidebar').setAttribute('data-app-shell-sidebar-open','false');
+    return !!icon && getComputedStyle(icon).display!=='none';
+  })()`);
+  await delay(300);
+  const compact=await win.webContents.executeJavaScript(`(() => {
+    const ok=!!document.querySelector('[data-app-navigation-rail] .cu-ring:not(.cu-ring-footer)');
+    document.querySelector('#app-shell-sidebar').remove();return ok;
+  })()`);
   return {replacement,absent,returned,checks:{
+    expandedSidebarQuota:footer,expandedSidebarWithoutNative:standalone,compactRailAfterCollapse:compact,
     quotaMarkerChange:fallback&&restored.anchored&&restored.hidden,
     quotaRailVisibility:hidden&&shown.anchored&&shown.rings===1,
     nativeQuotaLifecycle:[replacement,returned].every(s=>s.rings===1&&s.hidden&&s.anchored&&s.downloads&&s.profile)&&absent.rings===1&&absent.anchored&&absent.downloads&&absent.profile

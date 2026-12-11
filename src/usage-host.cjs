@@ -23,7 +23,15 @@ function register({isEnabled=()=>true}={}) {
     if(file)win.setIcon(file);
   };
   if(process.platform==='win32'){
-    require('./store-update.cjs').scheduleStoreCheck(app,path.resolve(__dirname,'..','..','..'));
+    const base=path.resolve(__dirname,'..','..','..');
+    require('./store-update.cjs').scheduleStoreCheck(app,base);
+    // Electron still handles the exception. Keep one local stack for diagnosing its error dialog.
+    process.on('uncaughtExceptionMonitor',(error,origin)=>{
+      try {
+        const stack=String(error?.stack ?? error).split('\n').slice(0,12).map(line=>line.slice(0,700));
+        fs.writeFileSync(path.join(base,'last-main-error.json'),JSON.stringify({time:new Date().toISOString(),origin,stack},null,2));
+      } catch { /* The monitor must not throw while the process is failing. */ }
+    });
     app.on('browser-window-created',(_event,win)=>{
       applyWindowIcon(win);win.once('ready-to-show',()=>applyWindowIcon(win));
     });

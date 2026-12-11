@@ -129,6 +129,11 @@ async function selfTest() {
     },100);publishing.unref();
     await win.loadFile(path.join(__dirname,'fixture.html'));
     await new Promise(resolve=>setTimeout(resolve,2200));
+    if (process.env.CODEX_USAGE_UI_TEST_CASE === 'sidebar') {
+      const report = await nativeQuotaPresentation(win);
+      write({ok:Object.values(report.checks).every(Boolean), ...report});
+      win.destroy(); app.exit(0); return;
+    }
     if (process.env.CODEX_USAGE_UI_TEST_CASE === 'markdown-stream') {
       const report = await require('./ui-markdown-stream.cjs').markdownStream(win, snapshots, fixture);
       write({ok:Object.values(report.checks).every(Boolean), ...report});

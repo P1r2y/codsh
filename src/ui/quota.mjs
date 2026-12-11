@@ -1,4 +1,4 @@
-import { element } from './elements.mjs';
+import { element, setText } from './elements.mjs';
 import { pct, countdown } from './format.mjs';
 import quotaModel from '../quota-model.cjs';
 
@@ -6,7 +6,7 @@ const remainingRadius = 14, timeRadius = 10;
 
 export function createQuotaWidget(onOpen) {
   let snapshot = null, ring = null, ringButton = null, panel = null;
-  let closeTimer = null;
+  let closeTimer = null, footerLabel = null;
 
   function svgCircle(radius, className) {
     const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
@@ -29,6 +29,8 @@ export function createQuotaWidget(onOpen) {
     svg.setAttribute('aria-hidden','true');ringButton.append(svg);ring.append(ringButton);
     panel = element('div','cu-quota-panel');panel.id='cu-quota-popover';panel.role='dialog';
     panel.setAttribute('aria-label','Codex 额度');panel.hidden=true;document.body.append(panel);
+    footerLabel = element('span','cu-quota-label');
+    ringButton.append(footerLabel);
     ringButton.addEventListener('click',()=>panel.dataset.state==='open'?hideQuota():showQuota());
   }
 
@@ -57,8 +59,11 @@ export function createQuotaWidget(onOpen) {
   function positionPanel() {
     if (!panel || panel.hidden || !ring?.isConnected) return;
     const r = ring.getBoundingClientRect(), t = {width:panel.offsetWidth,height:panel.offsetHeight};
-    panel.style.left = `${Math.min(innerWidth-t.width-12,Math.max(12,r.right+10))}px`;
-    panel.style.top = `${Math.max(12,Math.min(r.top,innerHeight-t.height-12))}px`;
+    const footer = ring.classList.contains('cu-ring-footer');
+    const left = footer ? r.right - t.width : r.right + 10;
+    const top = footer ? r.top - t.height - 8 : r.top;
+    panel.style.left = `${Math.max(12,Math.min(left,innerWidth-t.width-12))}px`;
+    panel.style.top = `${Math.max(12,Math.min(top,innerHeight-t.height-12))}px`;
   }
 
   function renderPanel() {
@@ -82,6 +87,9 @@ export function createQuotaWidget(onOpen) {
     if (!panel.isConnected) document.body.append(panel);
     if (ring.parentNode !== mount.parent || ring.nextSibling !== mount.before) mount.parent.insertBefore(ring, mount.before);
     const w=selectedWindow(), expired=w?.resetsAt != null && w.resetsAt<=Date.now(), remain=expired?null:w?.remainingPercent;
+    ring.classList.toggle('cu-ring-footer', Boolean(mount.footer));
+    ring.classList.toggle('cu-with-native', Boolean(mount.native));
+    setText(footerLabel, mount.footer ? (remain == null ? '额度' : pct(remain)) : '');
     const left=w?.resetsAt == null?null:w.resetsAt-Date.now();
     const ratio=w && left != null ? Math.min(1,Math.max(0,left/(w.windowMinutes*60000))) : 0;
     const outer=ring.querySelector('.cu-remaining'), inner=ring.querySelector('.cu-time');

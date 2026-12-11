@@ -4,7 +4,7 @@ import { OWN, STRUCTURAL_MARKERS, turnId, visible } from './dom.mjs';
 const RESPONSE = '[data-response-annotation-conversation]';
 const TURN = '[data-content-search-turn-key]';
 const ACTION = '.turn-action-controls';
-const SHELL = '[data-thread-find-composer],[data-app-navigation-rail]';
+const SHELL = '[data-thread-find-composer],[data-app-navigation-rail],#app-shell-sidebar,.pe-row-x';
 const MARKERS = [RESPONSE, ACTION, SHELL].join(',');
 const STREAMING_MARKDOWN = '[data-markdown-text-style="assistant-message"][data-markdown-animated]';
 const FORMATTING = `:is(p,pre,code,span,em,strong,b,i,s,del,a,br,wbr,hr,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,li,table,thead,tbody,tr,th,td):not(${STRUCTURAL_MARKERS},${OWN})`;

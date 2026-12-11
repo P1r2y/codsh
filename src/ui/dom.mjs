@@ -4,7 +4,7 @@ const { normalizeThreadId } = protocol;
 export const OWN = '.cu-strip,.cu-turn,.cu-ring,.cu-quota-panel,.cu-panel,#codex-usage-ui-style';
 export const STRUCTURAL_MARKERS = '[data-thread-find-composer],[data-thread-scroll-footer],[data-above-composer-conversation-id],'+
   '[data-content-search-turn-key],[data-response-annotation-conversation],.turn-action-controls,'+
-  '[data-app-navigation-rail],[data-transition-phase],[data-chatgpt-composer]';
+  '[data-app-navigation-rail],#app-shell-sidebar,.pe-row-x,[data-transition-phase],[data-chatgpt-composer]';
 
 function structural(node) {
   return node.nodeType === 1 && !node.closest(OWN) &&
@@ -80,7 +80,9 @@ export class CodexDOM {
     if(next.size === this.visibilityNodes.size && [...next].every(node=>this.visibilityNodes.has(node)))return;
     this.visibilityNodes=next;
     this.visibilityObserver?.disconnect();
-    for(const node of next)this.visibilityObserver?.observe(node,{attributes:true,attributeOldValue:true,attributeFilter:['class','style','hidden','inert','aria-hidden']});
+    for(const node of next)this.visibilityObserver?.observe(node,{attributes:true,attributeOldValue:true,attributeFilter:[
+      'class','style','hidden','inert','aria-hidden','data-app-shell-sidebar-open','data-slate-sidebar-peeking'
+    ]});
   }
   composer() {
     if (!this.composerNodes) {
@@ -140,12 +142,21 @@ export class CodexDOM {
   }
   findQuotaMount() {
     if (!this.rails) {
-      this.rails = [...document.querySelectorAll('[data-app-navigation-rail]')];
+      const footers = document.querySelectorAll('#app-shell-sidebar .h-toolbar > .pe-row-x');
+      this.rails = [...footers, ...document.querySelectorAll('[data-app-navigation-rail]')];
       this.trackVisibility();
       for (const rail of this.rails) this.quotaObserver?.observe(rail, {childList:true, subtree:true, attributes:true, attributeOldValue:true,
-        attributeFilter:['data-transition-phase','aria-label','title','role','hidden','inert','aria-hidden']});
+        attributeFilter:['data-transition-phase','data-source','aria-label','title','role','hidden','inert','aria-hidden']});
     }
-    const rail = this.rails.find(visible);
+    // The expanded sidebar keeps a trailing control slot even when it is empty and hidden.
+    const footer = this.rails.find(node => node.matches('.pe-row-x') && visible(node.parentElement) &&
+      (!node.closest('[data-app-shell-sidebar-open="false"]') || node.closest('[data-slate-sidebar-peeking="true"]')));
+    if (footer) {
+      const before = Array.from(footer.children).find(node => !node.matches(OWN)) ?? null;
+      const native = footer.querySelector('[data-transition-phase], [data-source]')?.closest('button');
+      return {parent:footer, before, footer:true, native:Boolean(native)};
+    }
+    const rail = this.rails.find(node => node.hasAttribute('data-app-navigation-rail') && visible(node));
     if (!rail) return null;
     const buttons = [...rail.querySelectorAll('button,[role="button"]')].filter(node => !node.closest(OWN));
     const nativeQuota = buttons.find(node => node.querySelector('[data-transition-phase]') &&
