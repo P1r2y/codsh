@@ -87,6 +87,24 @@ class InstallerTests(unittest.TestCase):
                 runtimes.append(runtime)
             self.assertNotEqual(*runtimes)
 
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows launcher')
+    def test_shortcut_retry_only_publishes_a_successful_selection(self):
+        with tempfile.TemporaryDirectory(prefix='codsh-retry-') as folder:
+            base = Path(folder)
+            (base/'shortcut-integration.json').write_text('{}')
+            selection = base/'installation.json'
+            install.write_json(selection, {'runtime':'previous'})
+            updated = {'runtime':'updated'}
+            failure = subprocess.CalledProcessError(1, 'powershell')
+            with patch.object(install.time, 'sleep'), patch.object(install.subprocess, 'run', side_effect=failure) as apply:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    install.select_runtime(base, updated)
+                self.assertEqual(apply.call_count, 2)
+                self.assertEqual(json.loads(selection.read_text()), {'runtime':'previous'})
+            with patch.object(install.time, 'sleep'), patch.object(install.subprocess, 'run', side_effect=[failure, None]):
+                install.select_runtime(base, updated)
+            self.assertEqual(json.loads(selection.read_text()), updated)
+
     def test_native_markers_in_nested_assets_are_checked(self):
         with tempfile.TemporaryDirectory(prefix='codsh-nested-') as folder:
             archive = Path(folder)/'app.asar'

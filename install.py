@@ -518,9 +518,16 @@ def runtime_record(source, destination, version):
 
 def select_runtime(destination, record):
     if (destination/'shortcut-integration.json').is_file():
-        subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-                        '-File', str(ROOT/'scripts/Set-RuntimeShortcut.ps1'), str(destination), record['runtime']],
-                       check=True, timeout=30, creationflags=subprocess.CREATE_NO_WINDOW)
+        command = ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+                   '-File', str(ROOT/'scripts/Set-RuntimeShortcut.ps1'), str(destination), record['runtime']]
+        # Windows 可能正在使用某个快捷方式。重试时脚本会跳过已经切换的入口。
+        for attempt in range(2):
+            try:
+                subprocess.run(command, check=True, timeout=30, creationflags=subprocess.CREATE_NO_WINDOW)
+                break
+            except subprocess.CalledProcessError:
+                if attempt: raise
+                time.sleep(0.5)
     write_json(destination/'installation.json', record)
 
 
